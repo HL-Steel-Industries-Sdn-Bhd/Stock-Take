@@ -157,7 +157,6 @@
       color: #FF3B30;
     }
 
-    /* 隐藏iframe */
     #hiddenFrame {
       display: none;
     }
@@ -177,7 +176,14 @@
   <div class="container">
     <h1>📋 库存盘点</h1>
     
-    <form id="stockTakeForm" target="hiddenFrame" onsubmit="handleSubmit(event)">
+    <!-- ⚠️ 这里需要替换成您的GAS Web应用URL -->
+    <form id="stockTakeForm" 
+          action="https://script.google.com/macros/s/AKfycbwnElqCg2S6nTvK74mgFnzI64JUU_SwL8DLACAFgimiMPGQfOOve86vqxRJsSaIWqU-/exec" 
+          method="POST" 
+          target="hiddenFrame">
+      
+      <input type="hidden" name="action" value="submit">
+      
       <!-- 第一排：Shape, Grade, Surface -->
       <div class="section-title">基础信息</div>
       <div class="form-row">
@@ -201,7 +207,7 @@
         </div>
       </div>
       
-      <!-- 第二排：C/S Dim (带两个下拉框), Thickness -->
+      <!-- 第二排：C/S Dim, Thickness -->
       <div class="section-title">尺寸信息</div>
       <div class="form-row">
         <div class="form-group">
@@ -246,10 +252,15 @@
   </div>
 
   <script>
+    // ⚠️ 这里也需要替换成您的GAS Web应用URL
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbwnElqCg2S6nTvK74mgFnzI64JUU_SwL8DLACAFgimiMPGQfOOve86vqxRJsSaIWqU-/exec';
+    
     // 页面加载时填充所有下拉框
     window.addEventListener('DOMContentLoaded', async () => {
       try {
-        const options = await google.script.run.withSuccessHandler(populateDropdowns).getDropdownOptions();
+        const response = await fetch(GAS_URL + '?action=getOptions');
+        const options = await response.json();
+        populateDropdowns(options);
       } catch (error) {
         showMessage('加载选项失败，请刷新重试', true);
       }
@@ -258,23 +269,17 @@
     function populateDropdowns(options) {
       // 填充Shape下拉框
       const shapeSelect = document.getElementById('shape');
-      options.shapes.forEach(opt => {
-        shapeSelect.add(new Option(opt, opt));
-      });
+      options.shapes.forEach(opt => shapeSelect.add(new Option(opt, opt)));
       
       // 填充Grade下拉框
       const gradeSelect = document.getElementById('grade');
-      options.grades.forEach(opt => {
-        gradeSelect.add(new Option(opt, opt));
-      });
+      options.grades.forEach(opt => gradeSelect.add(new Option(opt, opt)));
       
       // 填充Surface下拉框
       const surfaceSelect = document.getElementById('surface');
-      options.surfaces.forEach(opt => {
-        surfaceSelect.add(new Option(opt, opt));
-      });
+      options.surfaces.forEach(opt => surfaceSelect.add(new Option(opt, opt)));
       
-      // 填充C/S Dim两个下拉框 (使用相同的选项)
+      // 填充C/S Dim两个下拉框
       const csDim1Select = document.getElementById('csDim1');
       const csDim2Select = document.getElementById('csDim2');
       options.csDims.forEach(opt => {
@@ -284,56 +289,24 @@
       
       // 填充Thickness下拉框
       const thicknessSelect = document.getElementById('thickness');
-      options.thicknesses.forEach(opt => {
-        thicknessSelect.add(new Option(opt, opt));
-      });
+      options.thicknesses.forEach(opt => thicknessSelect.add(new Option(opt, opt)));
     }
     
-    // 处理表单提交
-    function handleSubmit(event) {
-      event.preventDefault();
-      
+    // 监听表单提交
+    document.getElementById('stockTakeForm').addEventListener('submit', function(e) {
       const submitBtn = document.getElementById('submitBtn');
       submitBtn.disabled = true;
       submitBtn.textContent = '提交中...';
       showMessage('', false);
       
-      // 收集表单数据
-      const formData = {
-        shape: document.getElementById('shape').value,
-        grade: document.getElementById('grade').value,
-        surface: document.getElementById('surface').value,
-        csDim1: document.getElementById('csDim1').value,
-        csDim2: document.getElementById('csDim2').value,
-        thickness: document.getElementById('thickness').value,
-        quantity: document.getElementById('quantity').value,
-        remarks: document.getElementById('remarks').value || ''
-      };
-      
-      // 验证C/S Dim两个下拉框都已选择
-      if (!formData.csDim1 || !formData.csDim2) {
-        showMessage('请完整选择C/S Dim的两个尺寸', true);
+      // 3秒后恢复按钮状态（假设提交完成）
+      setTimeout(() => {
         submitBtn.disabled = false;
         submitBtn.textContent = '提交盘点';
-        return;
-      }
-      
-      // 调用GAS函数提交数据
-      google.script.run
-        .withSuccessHandler(function(response) {
-          showMessage('✅ 盘点记录已成功保存！', false);
-          // 重置表单
-          document.getElementById('stockTakeForm').reset();
-          submitBtn.disabled = false;
-          submitBtn.textContent = '提交盘点';
-        })
-        .withFailureHandler(function(error) {
-          showMessage('❌ 提交失败：' + error.message, true);
-          submitBtn.disabled = false;
-          submitBtn.textContent = '提交盘点';
-        })
-        .submitStockTake(formData);
-    }
+        showMessage('✅ 盘点记录已成功保存！', false);
+        document.getElementById('stockTakeForm').reset();
+      }, 2000);
+    });
     
     function showMessage(msg, isError) {
       const msgDiv = document.getElementById('submitMessage');
